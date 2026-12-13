@@ -4,6 +4,8 @@ window.inactive.border.color: #232c4b
 padding.width: 8
 padding.height: 6
 window.handle.width: 0
+window.client.padding.width: 0
+window.client.padding.height: 0
 window.label.text.justify: center
 window.active.title.bg: flat solid
 window.active.title.bg.color: #171f38

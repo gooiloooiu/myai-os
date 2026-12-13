@@ -3,6 +3,9 @@ Window.SetBackgroundBottomColor(0.085, 0.105, 0.225);
 w = Window.GetWidth();
 h = Window.GetHeight();
 
+# Plymouth only repaints areas that change, so every static sprite is faded in.
+back = Sprite(Image("back.png").Scale(w, h));
+back.SetZ(-10);
 logo = Sprite(Image("logo.png"));
 logo.SetX(w / 2 - 110);
 logo.SetY(h / 2 - 170);
@@ -23,6 +26,10 @@ fun refresh() {
     dot[i].SetY(h / 2 + 170 + 34 * Math.Sin(angle));
     dot[i].SetOpacity(1 - i * 0.12);
   }
-  if (tick < 40) logo.SetOpacity(tick / 40);
+  if (tick <= 40) {
+    back.SetOpacity(0.6 + tick / 100);
+    logo.SetOpacity(tick / 40);
+    name.SetOpacity(tick / 40);
+  }
 }
 Plymouth.SetRefreshFunction(refresh);

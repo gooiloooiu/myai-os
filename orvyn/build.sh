@@ -62,7 +62,7 @@ cp -r "$WORK/art/wallpapers" "$R/usr/share/orvyn/"
 cp "$WORK"/art/icons/*.svg "$R/usr/share/icons/Orvyn/scalable/apps/"
 printf '[Icon Theme]\nName=Orvyn\nInherits=Adwaita\nDirectories=scalable/apps\n\n[scalable/apps]\nSize=64\nMinSize=8\nMaxSize=512\nType=Scalable\n' \
   > "$R/usr/share/icons/Orvyn/index.theme"
-for n in logo name dot; do
+for n in back logo name dot; do
   rsvg-convert "$WORK/art/plymouth/$n.svg" -o "$R/usr/share/plymouth/themes/orvyn/$n.png"
 done
 cp "$SRC"/plymouth/orvyn.{plymouth,script} "$R/usr/share/plymouth/themes/orvyn/"

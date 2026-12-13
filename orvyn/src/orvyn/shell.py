@@ -159,7 +159,7 @@ class TopBar:
         box.pack_start(self.title, False, False, 8)
 
         power = Gtk.MenuButton()
-        power.add(Gtk.Label(label="⏻"))
+        power.add(common.icon("orvyn-power", 16))
         popup = Gtk.Menu()
         for text, argv, confirm in (("Restart", ["systemctl", "reboot"], "Restart the computer?"),
                                     ("Shut down", ["systemctl", "poweroff"], "Shut down the computer?")):

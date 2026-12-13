@@ -67,7 +67,7 @@ class Graph(Gtk.DrawingArea):
 
 class Monitor(common.AppWindow):
     def __init__(self):
-        super().__init__("Monitor", "orvyn-monitor", 720, 580)
+        super().__init__("Monitor", "orvyn-monitor", 780, 580)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=14)
         self.cpu_label, self.mem_label = common.label("CPU"), common.label("Memory")
         self.cpu, self.mem = Graph((0.21, 0.88, 0.76)), Graph((1.0, 0.48, 0.27))

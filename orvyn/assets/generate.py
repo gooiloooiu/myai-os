@@ -55,6 +55,8 @@ ICONS = {
     "orvyn-assistant": tile(f'<path d="M32 13l5 14 14 5-14 5-5 14-5-14-14-5 14-5z" fill="{EMBER}"/>'
                             f'<circle cx="46" cy="18" r="4" fill="{TEAL}"/>', "#3a2a55", "#171230"),
     "orvyn-welcome": tile(mark(32, 32, 17)),
+    "orvyn-power": svg(64, 64, line("M32 12v20", PAPER, 6) +
+                       line("M21 20a21 21 0 1 0 22 0", PAPER, 6)),
     "orvyn-web": tile(f'<circle cx="32" cy="32" r="18" fill="none" stroke="{TEAL}" stroke-width="4"/>' +
                       line("M14 32h36M32 14c-12 10-12 26 0 36M32 14c12 10 12 26 0 36", TEAL, 3)),
     "orvyn-folder": svg(64, 64, f'<path d="M6 14h19l7 7h26v33H6z" fill="#1fb89e"/>'
@@ -109,6 +111,7 @@ def main(out):
         put(f"wallpapers/{name}.svg", wallpaper(name, *args))
     # Boot screen pieces (converted to PNG by the build).
     put("plymouth/logo.svg", svg(220, 220, mark(110, 110, 74)))
+    put("plymouth/back.svg", svg(8, 8, f'<rect width="8" height="8" fill="{INK}"/>'))
     put("plymouth/dot.svg", svg(16, 16, f'<circle cx="8" cy="8" r="7" fill="{EMBER}"/>'))
     put("plymouth/name.svg", svg(360, 70,
         f'<text x="180" y="50" text-anchor="middle" font-family="DejaVu Sans" font-size="40" '
