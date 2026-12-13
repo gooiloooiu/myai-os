@@ -72,7 +72,7 @@ def main(iso, mode, out):
     def screenshot(name):
         qmp.command("screendump", filename=os.path.abspath(f"{out}/{mode}-{name}.ppm"))
 
-    lines = []
+    lines, done_at = [], None
     while vm.poll() is None and time.monotonic() - start < 1200:
         time.sleep(1)
         elapsed = time.monotonic() - start
@@ -90,6 +90,10 @@ def main(iso, mode, out):
             if line.startswith("ORVYN-SHOT "):
                 screenshot(line.split()[1])
         seen, lines = len(found), found
+        if done_at is None and any(l.startswith("ORVYN-DONE") for l in lines):
+            done_at = time.monotonic()
+        if done_at and time.monotonic() - done_at > 150:
+            break  # the machine should have powered off long ago
 
     clean = vm.poll() is not None
     if not clean:

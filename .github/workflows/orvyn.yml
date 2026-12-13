@@ -34,7 +34,7 @@ jobs:
           name: test-results
           path: results
       - name: Publish screenshots of a failed run
-        if: failure()
+        if: failure() || cancelled()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

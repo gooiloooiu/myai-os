@@ -113,15 +113,15 @@ set timeout=5
 set color_normal=light-gray/black
 set menu_color_highlight=black/light-cyan
 menuentry "Orvyn OS" {
-  linux /casper/vmlinuz boot=casper quiet splash ---
+  linux /casper/vmlinuz boot=casper noprompt quiet splash ---
   initrd /casper/initrd
 }
 menuentry "Orvyn OS (keep my files - needs persistence)" {
-  linux /casper/vmlinuz boot=casper persistent quiet splash ---
+  linux /casper/vmlinuz boot=casper noprompt persistent quiet splash ---
   initrd /casper/initrd
 }
 menuentry "Orvyn OS (safe graphics)" {
-  linux /casper/vmlinuz boot=casper nomodeset ---
+  linux /casper/vmlinuz boot=casper noprompt nomodeset ---
   initrd /casper/initrd
 }
 GRUB
