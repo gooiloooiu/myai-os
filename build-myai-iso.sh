@@ -21,7 +21,8 @@ chroot $R apt-get install -y -q --no-install-recommends linux-generic linux-firm
   librsvg2-common elementary-xfce-icon-theme \
   gnome-software packagekit appstream \
   zenity x11-xserver-utils speedtest-cli iperf3 mtr-tiny ethtool iputils-ping gvfs-backends gvfs-fuse smbclient \
-  dmidecode lm-sensors iw plank gamemode mangohud vulkan-tools mesa-vulkan-drivers libvulkan1
+  dmidecode lm-sensors iw plank gamemode mangohud vulkan-tools mesa-vulkan-drivers libvulkan1 \
+  python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0
 echo -e 'export USERNAME="myai"\nexport USERFULLNAME="MyAI"\nexport HOST="myai-os"\nexport BUILD_SYSTEM="Ubuntu"\nexport FLAVOUR="MyAI"' > $R/etc/casper.conf
 printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > $R/etc/netplan/01-nm.yaml; chmod 600 $R/etc/netplan/01-nm.yaml
 cat > $R/usr/local/bin/myai-chat <<'EOF'
@@ -63,6 +64,7 @@ icon check "PC Check" "xfce4-terminal -x myai-pccheck" utilities-system-monitor
 icon boost "Game Boost" "xfce4-terminal -x myai-boost" applications-games
 icon steam "Steam" "xfce4-terminal -x myai-steam" applications-games
 icon layout "Desktop Layout" "myai-layout" preferences-desktop
+icon live "Live Wallpaper" "myai-live-toggle" preferences-desktop-wallpaper
 icon net "Network" "nm-connection-editor" network-workgroup
 mkdir -p $R/etc/lightdm/lightdm.conf.d $R/etc/xdg/xfce4/xfconf/xfce-perchannel-xml
 printf '[Seat:*]\nautologin-user=myai\nautologin-user-timeout=0\nautologin-session=xfce\nuser-session=xfce\n' > $R/etc/lightdm/lightdm.conf.d/50-myai.conf
@@ -325,6 +327,131 @@ echo 'deb [signed-by=/etc/apt/keyrings/packages.mozilla.org.asc] https://package
 printf 'Package: *\nPin: origin packages.mozilla.org\nPin-Priority: 1000\n' > $R/etc/apt/preferences.d/mozilla
 chroot $R apt-get update -q
 chroot $R apt-get install -y -q --no-install-recommends firefox
+# Live wallpaper
+cat > $R/usr/local/bin/myai-live <<'LIVE_EOF'
+#!/usr/bin/env python3
+"""MyAI live wallpaper: flaming skulls, explosions and cartoon $100 bills in space."""
+import math, random, sys, time
+import cairo
+
+TAU = 2 * math.pi
+rnd = random.Random(7)
+STARS = [(rnd.random(), rnd.random(), rnd.uniform(.6, 2.4), rnd.random() * TAU) for _ in range(260)]
+BILLS = [(rnd.random(), rnd.random(), rnd.uniform(.7, 1.3), rnd.uniform(.02, .06), rnd.random() * TAU) for _ in range(22)]
+SKULLS = [(rnd.uniform(.08, .92), rnd.uniform(.15, .85), s, rnd.random() * TAU) for s in (1.5, 1.0, .8, 1.1, .7)]
+
+def glow(c, x, y, r, rgb, a):
+    g = cairo.RadialGradient(x, y, 0, x, y, r)
+    g.add_color_stop_rgba(0, *rgb, a)
+    g.add_color_stop_rgba(1, *rgb, 0)
+    c.set_source(g); c.arc(x, y, r, 0, TAU); c.fill()
+
+def bill(c, w, h, t, u, v, s, speed, p):
+    c.save()
+    c.translate((u + t * speed) % 1.2 * w - .1 * w, (v + t * speed * .6) % 1.2 * h - .1 * h)
+    c.rotate(math.sin(t + p) * .6 + p); c.scale(s * h / 1080, s * h / 1080 * (.55 + .45 * abs(math.cos(t * 1.3 + p))))
+    c.rectangle(-90, -40, 180, 80); c.set_source_rgb(.45, .72, .45); c.fill_preserve()
+    c.set_source_rgb(.12, .35, .18); c.set_line_width(5); c.stroke()
+    c.arc(0, 0, 25, 0, TAU); c.stroke()
+    c.select_font_face("DejaVu Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    c.set_font_size(24)
+    for x, y in ((-80, -14), (38, 31)):
+        c.move_to(x, y); c.show_text("100")
+    c.set_font_size(34); c.move_to(-11, 12); c.show_text("$")
+    c.restore()
+
+def flame(c, t, p):
+    for i in range(11):
+        x = -80 + i * 16
+        tip = -150 - 55 * math.sin(t * 7 + i * 1.7 + p) - 40 * math.sin(i / 10 * math.pi)
+        for col, k in (((1, .15, 0), 1), ((1, .55, 0), .72), ((1, .9, .2), .45)):
+            c.move_to(x - 24 * k, 10)
+            c.curve_to(x - 30 * k, -60 * k, x + 20 * math.sin(t * 5 + i), tip * k * .7, x + 14 * math.sin(t * 4 + i + p), tip * k)
+            c.curve_to(x + 10, tip * k * .5, x + 34 * k, -50 * k, x + 24 * k, 10)
+            c.set_source_rgba(*col, .75); c.fill()
+
+def skull(c, w, h, t, u, v, s, p):
+    c.save()
+    c.translate(u * w + math.sin(t * .4 + p) * w * .07, v * h + math.cos(t * .55 + p) * h * .08)
+    c.scale(s * h / 1080, s * h / 1080); c.rotate(math.sin(t * .8 + p) * .25)
+    glow(c, 0, -20, 190, (1, .35, 0), .55)
+    flame(c, t, p)
+    c.set_source_rgb(.93, .91, .84)
+    c.arc(0, 0, 80, 0, TAU); c.fill()
+    c.rectangle(-46, 45, 92, 62); c.fill()
+    c.set_source_rgb(.08, .02, .1)
+    for x in (-32, 32):
+        c.save(); c.translate(x, 5); c.scale(1, .85); c.arc(0, 0, 25, 0, TAU); c.fill(); c.restore()
+        glow(c, x, 5, 18, (1, .1, 0), .7 + .3 * math.sin(t * 6 + p))
+        c.set_source_rgb(.08, .02, .1)
+    c.move_to(0, 30); c.line_to(-13, 55); c.line_to(13, 55); c.close_path(); c.fill()
+    c.set_line_width(5)
+    for x in (-28, -9, 10, 29):
+        c.move_to(x, 76); c.line_to(x, 107); c.stroke()
+    c.restore()
+
+def explosion(c, w, h, t, i):
+    n, f = divmod(t / 2.6 + i / 4, 1)
+    r = random.Random(int(n) * 11 + i)
+    x, y, size = r.random() * w, r.random() * h, h * r.uniform(.12, .24)
+    a = (1 - f) ** 1.5
+    glow(c, x, y, size * (.3 + f * 1.3), (1, .5, .05), a)
+    glow(c, x, y, size * (.15 + f * .5), (1, .95, .6), a)
+    c.set_line_width(max(1, h / 270 * a))
+    for k in range(26):
+        ang, far = k / 26 * TAU + r.random() * .3, size * r.uniform(.8, 2) * f ** .6
+        c.move_to(x + math.cos(ang) * far * .72, y + math.sin(ang) * far * .72)
+        c.line_to(x + math.cos(ang) * far, y + math.sin(ang) * far)
+        c.set_source_rgba(1, r.uniform(.4, .9), .15, a); c.stroke()
+
+def draw(c, w, h, t):
+    c.set_source_rgb(.02, .01, .07); c.paint()
+    for u, v, rgb in ((.2, .25, (.5, .1, .8)), (.78, .7, (0, .4, .9)), (.6, .2, (.9, .1, .45))):
+        glow(c, u * w, v * h, h * .7, rgb, .35)
+    for u, v, s, p in STARS:
+        c.set_source_rgba(1, 1, 1, .55 + .45 * math.sin(t * 2 + p))
+        c.arc(u * w, v * h, s, 0, TAU); c.fill()
+    for i in range(4):
+        explosion(c, w, h, t, i)
+    for b in BILLS:
+        bill(c, w, h, t, *b)
+    for s in SKULLS:
+        skull(c, w, h, t, *s)
+
+def main():
+    if len(sys.argv) > 2 and sys.argv[1] == "--png":
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1920, 1080)
+        draw(cairo.Context(surf), 1920, 1080, 3.3)
+        surf.write_to_png(sys.argv[2])
+        return
+    import gi
+    gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk, GLib, Gtk
+    geo = Gdk.Display.get_default().get_monitor(0).get_geometry()
+    win = Gtk.Window(title="MyAI Live Wallpaper")
+    win.set_type_hint(Gdk.WindowTypeHint.DESKTOP)
+    win.move(geo.x, geo.y); win.set_default_size(geo.width, geo.height)
+    area = Gtk.DrawingArea(); win.add(area)
+    start = time.monotonic()
+    area.connect("draw", lambda a, c: draw(c, a.get_allocated_width(), a.get_allocated_height(), time.monotonic() - start))
+    GLib.timeout_add(40, lambda: area.queue_draw() or True)
+    win.show_all()
+    Gtk.main()
+
+main()
+LIVE_EOF
+cat > $R/usr/local/bin/myai-live-toggle <<'LIVE_EOF'
+#!/usr/bin/env bash
+if pkill -f '^python3 /usr/local/bin/myai-live$'; then
+  setsid xfdesktop >/dev/null 2>&1 &
+else
+  zenity --question --title="Live Wallpaper" --text="Desktop icons are hidden while it runs.\nTo stop it, open Applications and click Live Wallpaper again.\n\nStart now?" || exit 0
+  xfdesktop --quit
+  setsid /usr/local/bin/myai-live >/dev/null 2>&1 &
+fi
+LIVE_EOF
+chmod 755 $R/usr/local/bin/myai-live $R/usr/local/bin/myai-live-toggle
+printf '[Desktop Entry]\nType=Application\nName=Live Wallpaper\nExec=myai-live-toggle\nIcon=preferences-desktop-wallpaper\nCategories=Settings;\n' > $R/usr/share/applications/myai-live.desktop
 # Make it smaller
 rm -rf $R/usr/share/doc/* $R/usr/share/man/*
 find $R/usr/share/locale -mindepth 1 -maxdepth 1 ! -name 'en*' ! -name locale.alias -exec rm -rf {} +
