@@ -1,0 +1,25 @@
+name: Build ISO
+on:
+  push:
+    branches: [main]
+    paths: [build-myai-iso.sh, .github/workflows/build.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          mkdir work && cd work
+          sudo bash ../build-myai-iso.sh
+      - name: Publish download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp work/myai-os.iso .
+          sha256sum myai-os.iso > myai-os.iso.sha256
+          gh release create "build-${{ github.run_number }}" myai-os.iso myai-os.iso.sha256 \
+            --title "MyAI OS build ${{ github.run_number }}" --notes "Copy myai-os.iso to your Ventoy USB." --latest
