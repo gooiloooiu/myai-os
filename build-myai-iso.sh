@@ -19,7 +19,8 @@ chroot $R apt-get install -y -q --no-install-recommends linux-generic linux-firm
   xorg xfce4 xfce4-terminal xfce4-taskmanager lightdm lightdm-gtk-greeter network-manager network-manager-gnome \
   epiphany-browser htop nvtop pciutils curl ca-certificates zstd dbus-x11 policykit-1-gnome adwaita-icon-theme-full fonts-dejavu \
   librsvg2-common elementary-xfce-icon-theme \
-  gnome-software packagekit appstream
+  gnome-software packagekit appstream \
+  zenity x11-xserver-utils speedtest-cli iperf3 mtr-tiny ethtool iputils-ping gvfs-backends gvfs-fuse smbclient
 echo -e 'export USERNAME="myai"\nexport USERFULLNAME="MyAI"\nexport HOST="myai-os"\nexport BUILD_SYSTEM="Ubuntu"\nexport FLAVOUR="MyAI"' > $R/etc/casper.conf
 printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > $R/etc/netplan/01-nm.yaml; chmod 600 $R/etc/netplan/01-nm.yaml
 cat > $R/usr/local/bin/myai-chat <<'EOF'
@@ -51,6 +52,10 @@ icon term "Terminal" "xfce4-terminal" utilities-terminal
 icon cpu "CPU and Memory" "xfce4-taskmanager" utilities-system-monitor
 icon gpu "GPU Monitor" "xfce4-terminal -x nvtop" video-display
 icon store "App Store" "gnome-software" system-software-install
+icon themes "RGB Themes" "myai-rgb" preferences-desktop-theme
+icon lights "RGB Lights" "/opt/openrgb/AppRun" preferences-desktop-color
+icon lan "LAN Check" "xfce4-terminal -x myai-lan" network-wired
+icon share "LAN File Share" "thunar network:///" folder-remote
 icon net "Network" "nm-connection-editor" network-workgroup
 mkdir -p $R/etc/lightdm/lightdm.conf.d $R/etc/xdg/xfce4/xfconf/xfce-perchannel-xml
 printf '[Seat:*]\nautologin-user=myai\nautologin-user-timeout=0\nautologin-session=xfce\nuser-session=xfce\n' > $R/etc/lightdm/lightdm.conf.d/50-myai.conf
@@ -104,6 +109,95 @@ polkit.addRule(function(action, subject) {
   if (action.id.indexOf("org.freedesktop.packagekit.") == 0 && subject.isInGroup("sudo")) return polkit.Result.YES;
 });
 RULES
+# RGB Themes app and extra wallpapers
+cat > $R/usr/local/bin/myai-rgb <<'MYAIRGB'
+#!/usr/bin/env bash
+# MyAI RGB Themes: pick colors and a wallpaper style.
+# myai-rgb --svg STYLE C1 C2 C3   prints a wallpaper
+
+svg() {
+  local style=$1 a=$2 b=$3 c=$4 i x y
+  echo '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">'
+  echo "<defs><linearGradient id=\"g\" gradientUnits=\"userSpaceOnUse\" x1=\"0\" y1=\"0\" x2=\"1920\" y2=\"1080\"><stop offset=\"0\" stop-color=\"$a\"/><stop offset=\".5\" stop-color=\"$b\"/><stop offset=\"1\" stop-color=\"$c\"/></linearGradient></defs>"
+  echo '<rect width="1920" height="1080" fill="#0b0814"/>'
+  case $style in
+    Waves) for i in $(seq 0 11); do y=$((120 + i*76)); echo "<path d=\"M0 $y C480 $((y-220)) 1440 $((y+220)) 1920 $y\" fill=\"none\" stroke=\"url(#g)\" stroke-width=\"$((3 + i%3*5))\"/>"; done ;;
+    Grid) echo '<circle cx="960" cy="520" r="260" fill="url(#g)"/><rect y="640" width="1920" height="440" fill="#0b0814"/>'
+      for y in 640 668 706 756 820 900 1000; do echo "<rect y=\"$y\" width=\"1920\" height=\"4\" fill=\"url(#g)\"/>"; done
+      for i in $(seq -10 10); do echo "<line x1=\"$((960 + i*60))\" y1=\"640\" x2=\"$((960 + i*360))\" y2=\"1080\" stroke=\"url(#g)\" stroke-width=\"4\"/>"; done ;;
+    Hexagons) for y in $(seq 0 156 1092); do for x in $(seq 0 180 1980); do
+        echo "<path d=\"M$x $((y-52))l45 26v52l-45 26l-45-26v-52z\" fill=\"none\" stroke=\"url(#g)\" stroke-width=\"4\"/>"
+        echo "<path d=\"M$((x+90)) $((y+26))l45 26v52l-45 26l-45-26v-52z\" fill=\"none\" stroke=\"url(#g)\" stroke-width=\"4\"/>"; done; done ;;
+    Rings) for i in $(seq 1 14); do echo "<circle cx=\"960\" cy=\"540\" r=\"$((i*80))\" fill=\"none\" stroke=\"url(#g)\" stroke-width=\"$((2 + i%4*6))\"/>"; done ;;
+    *) echo '<circle cx="960" cy="500" r="330" fill="none" stroke="url(#g)" stroke-width="30"/><circle cx="960" cy="500" r="290" fill="#ffd23f"/>
+<path d="M760 355q70-75 150-35M1160 355q-70-75-150-35" fill="none" stroke="#17122b" stroke-width="22" stroke-linecap="round"/>
+<circle cx="855" cy="440" r="66" fill="#fff"/><circle cx="1065" cy="440" r="66" fill="#fff"/><circle cx="855" cy="440" r="20" fill="#17122b"/><circle cx="1065" cy="440" r="20" fill="#17122b"/>
+<ellipse cx="960" cy="640" rx="92" ry="112" fill="#17122b"/><ellipse cx="960" cy="705" rx="56" ry="34" fill="#ff5d73"/>
+<text x="960" y="930" font-family="DejaVu Sans" font-weight="bold" font-size="96" fill="url(#g)" text-anchor="middle">MyAI OS</text>' ;;
+  esac
+  echo '</svg>'
+}
+[[ ${1:-} == --svg ]] && { svg "$2" "$3" "$4" "$5"; exit; }
+
+theme=$(zenity --list --title="RGB Themes" --text="Pick your colors" --column="Theme" --height=340 \
+  Rainbow Cyberpunk Toxic Lava Ice Custom) || exit 0
+case $theme in
+  Rainbow) a='#ff0040' b='#00c853' c='#b400ff' ;;
+  Cyberpunk) a='#ff00aa' b='#7a00ff' c='#00e5ff' ;;
+  Toxic) a='#39ff14' b='#00c2a8' c='#d4ff00' ;;
+  Lava) a='#ff1a00' b='#ff7a00' c='#ffd000' ;;
+  Ice) a='#00f0ff' b='#2979ff' c='#b3e5ff' ;;
+  Custom)
+    pick() { local v; v=$(zenity --color-selection --title="$1") || return 1
+      if [[ $v == rgb* ]]; then IFS=', ' read -ra n <<<"${v//[^0-9,]/}"; printf '#%02x%02x%02x' "${n[@]:0:3}"; else echo "#${v:1:2}${v: -10:2}${v: -6:2}"; fi; }
+    a=$(pick "First color") && b=$(pick "Second color") && c=$(pick "Third color") || exit 0 ;;
+  *) exit 0 ;;
+esac
+style=$(zenity --list --title="RGB Themes" --text="Pick a wallpaper" --column="Style" --height=320 \
+  Face Waves Grid Hexagons Rings) || exit 0
+
+dir=$HOME/.local/share/myai; mkdir -p "$dir" "$HOME/.config/gtk-3.0"
+rm -f "$dir"/wall-*.svg
+wall=$dir/wall-$(date +%s).svg
+svg "$style" "$a" "$b" "$c" > "$wall"
+props=$(xfconf-query -c xfce4-desktop -l | grep last-image)
+[[ -n $props ]] || props=$(xrandr | awk '/ connected/{print "/backdrop/screen0/monitor"$1"/workspace0/last-image"}')
+for p in $props; do xfconf-query -c xfce4-desktop -p "$p" -n -t string -s "$wall"; done
+cat > "$HOME/.config/gtk-3.0/gtk.css" <<CSS
+.xfce4-panel { background-color: #0b0814; background-image: linear-gradient(90deg,$a,$b,$c); color: #fff; }
+.xfce4-panel button, .xfce4-panel label { color: #fff; text-shadow: 0 1px 2px #000; }
+headerbar, menubar { border-bottom: 3px solid; border-image: linear-gradient(90deg,$a,$b,$c) 1; }
+menu { border: 2px solid $b; }
+menuitem:hover { background-image: linear-gradient(90deg,$a,$b,$c); color: #fff; }
+CSS
+xfdesktop --reload
+xfce4-panel -r
+MYAIRGB
+chmod 755 $R/usr/local/bin/myai-rgb
+mkdir -p $R/usr/share/backgrounds/myai
+for style in Face Waves Grid Hexagons Rings; do
+  $R/usr/local/bin/myai-rgb --svg $style '#ff0040' '#00c853' '#b400ff' > $R/usr/share/backgrounds/myai/$style.svg
+done
+# OpenRGB (official release) for PC lighting
+curl -fsSL --retry 3 -o $R/tmp/openrgb.AppImage https://codeberg.org/OpenRGB/OpenRGB/releases/download/release_1.1/OpenRGB_1.1_x86_64_8e16de2.AppImage
+chmod 755 $R/tmp/openrgb.AppImage
+chroot $R sh -c 'cd /opt && /tmp/openrgb.AppImage --appimage-extract >/dev/null && mv squashfs-root openrgb && chmod -R a+rX openrgb'
+rm $R/tmp/openrgb.AppImage
+rules=$(find $R/opt/openrgb -name '*openrgb*.rules' | head -1)
+[[ -n $rules ]] && cp "$rules" $R/etc/udev/rules.d/60-openrgb.rules || echo "WARNING: no OpenRGB device rules found"
+printf 'i2c-dev\n' > $R/etc/modules-load.d/myai-rgb.conf
+# LAN tuning and tools
+printf 'net.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\n' > $R/etc/sysctl.d/90-myai-net.conf
+echo tcp_bbr > $R/etc/modules-load.d/myai-net.conf
+cat > $R/usr/local/bin/myai-lan <<'LAN'
+#!/usr/bin/env bash
+echo "== Connections"; nmcli -f DEVICE,TYPE,STATE,CONNECTION device
+for d in /sys/class/net/en*; do [[ -e $d ]] && echo "${d##*/} link speed: $(cat $d/speed 2>/dev/null || echo unknown) Mb/s"; done
+echo; echo "== Addresses"; ip -br -4 addr
+read -rp "Run an internet speed test? [y/N] " a; [[ $a == [yY]* ]] && speedtest-cli --secure
+read -rp "Press Enter to close."
+LAN
+chmod 755 $R/usr/local/bin/myai-lan
 # Make it smaller
 rm -rf $R/usr/share/doc/* $R/usr/share/man/*
 find $R/usr/share/locale -mindepth 1 -maxdepth 1 ! -name 'en*' ! -name locale.alias -exec rm -rf {} +
