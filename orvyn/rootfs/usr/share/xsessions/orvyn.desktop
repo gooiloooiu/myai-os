@@ -1,0 +1,4 @@
+[Desktop Entry]
+Name=Orvyn
+Exec=/usr/bin/orvyn-session
+Type=Application

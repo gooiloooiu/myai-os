@@ -1,0 +1,20 @@
+#!/bin/sh
+# Orvyn desktop session.
+export XDG_CURRENT_DESKTOP=Orvyn
+dbus-update-activation-environment --systemd DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP 2>/dev/null
+xsetroot -solid '#0b1020' -cursor_name left_ptr
+xdg-user-dirs-update
+openbox --config-file /etc/orvyn/openbox.xml &
+WM=$!
+sleep 1
+picom --config /etc/orvyn/picom.conf &
+/usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 &
+udiskie --no-tray --no-notify &
+# Restart the shell if it ever crashes, without looping forever.
+(n=0; while [ $n -lt 5 ]; do python3 -m orvyn.shell; n=$((n+1)); sleep 2; done) &
+if [ ! -e "$HOME/.config/orvyn/welcomed" ]; then
+  mkdir -p "$HOME/.config/orvyn" && : > "$HOME/.config/orvyn/welcomed"
+  (sleep 3; python3 -m orvyn.welcome) &
+fi
+python3 -m orvyn.selftest &
+wait $WM

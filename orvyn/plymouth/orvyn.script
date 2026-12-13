@@ -1,0 +1,28 @@
+Window.SetBackgroundTopColor(0.043, 0.063, 0.125);
+Window.SetBackgroundBottomColor(0.085, 0.105, 0.225);
+w = Window.GetWidth();
+h = Window.GetHeight();
+
+logo = Sprite(Image("logo.png"));
+logo.SetX(w / 2 - 110);
+logo.SetY(h / 2 - 170);
+name = Sprite(Image("name.png"));
+name.SetX(w / 2 - 180);
+name.SetY(h / 2 + 60);
+
+dot_image = Image("dot.png");
+for (i = 0; i < 8; i++)
+  dot[i] = Sprite(dot_image);
+
+tick = 0;
+fun refresh() {
+  tick++;
+  for (i = 0; i < 8; i++) {
+    angle = tick * 0.09 - i * 0.28;
+    dot[i].SetX(w / 2 - 8 + 34 * Math.Cos(angle));
+    dot[i].SetY(h / 2 + 170 + 34 * Math.Sin(angle));
+    dot[i].SetOpacity(1 - i * 0.12);
+  }
+  if (tick < 40) logo.SetOpacity(tick / 40);
+}
+Plymouth.SetRefreshFunction(refresh);

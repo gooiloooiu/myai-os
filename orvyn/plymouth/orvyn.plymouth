@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Orvyn
+Description=Orvyn OS boot screen
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/orvyn
+ScriptFile=/usr/share/plymouth/themes/orvyn/orvyn.script
