@@ -53,7 +53,7 @@ icon cpu "CPU and Memory" "xfce4-taskmanager" utilities-system-monitor
 icon gpu "GPU Monitor" "xfce4-terminal -x nvtop" video-display
 icon store "App Store" "gnome-software" system-software-install
 icon themes "RGB Themes" "myai-rgb" preferences-desktop-theme
-icon lights "RGB Lights" "/opt/openrgb/AppRun" preferences-desktop-color
+icon lights "RGB Lights" "sudo -E /opt/openrgb/AppRun" preferences-desktop-color
 icon lan "LAN Check" "xfce4-terminal -x myai-lan" network-wired
 icon share "LAN File Share" "thunar network:///" folder-remote
 icon net "Network" "nm-connection-editor" network-workgroup
@@ -183,8 +183,6 @@ curl -fsSL --retry 3 -o $R/tmp/openrgb.AppImage https://codeberg.org/OpenRGB/Ope
 chmod 755 $R/tmp/openrgb.AppImage
 chroot $R sh -c 'cd /opt && /tmp/openrgb.AppImage --appimage-extract >/dev/null && mv squashfs-root openrgb && chmod -R a+rX openrgb'
 rm $R/tmp/openrgb.AppImage
-rules=$(find $R/opt/openrgb -name '*openrgb*.rules' | head -1)
-[[ -n $rules ]] && cp "$rules" $R/etc/udev/rules.d/60-openrgb.rules || echo "WARNING: no OpenRGB device rules found"
 printf 'i2c-dev\n' > $R/etc/modules-load.d/myai-rgb.conf
 # LAN tuning and tools
 printf 'net.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\n' > $R/etc/sysctl.d/90-myai-net.conf
