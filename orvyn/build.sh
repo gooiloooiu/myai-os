@@ -6,9 +6,11 @@ SRC=$(cd "$(dirname "$0")" && pwd)
 WORK=$(realpath -m "${1:-$PWD/orvyn-work}")
 [[ ! -e $WORK/root ]] || { echo "$WORK/root exists; choose an empty work folder." >&2; exit 1; }
 mkdir -p "$WORK" && cd "$WORK"
-R=$WORK/root ISO=$WORK/iso OUT=$WORK/orvyn-os-1.0-amd64.iso
+R=$WORK/root ISO=$WORK/iso OUT=$WORK/orvyn-os-1.1-amd64.iso
 MIRROR=http://archive.ubuntu.com/ubuntu
 export DEBIAN_FRONTEND=noninteractive
+
+VERSION=1.1.${ORVYN_BUILD:-0}
 
 echo "==> Build tools"
 apt-get update -q
@@ -40,7 +42,9 @@ in_root apt-get install -y -q --no-install-recommends \
   udisks2 udiskie gvfs gvfs-backends spice-vdagent qemu-guest-agent open-vm-tools-desktop \
   python3 python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0 gir1.2-vte-2.91 \
   gir1.2-wnck-3.0 gir1.2-gdkpixbuf-2.0 librsvg2-common adwaita-icon-theme fonts-inter \
-  fonts-dejavu-core curl ca-certificates zstd pciutils usbutils xdg-utils xdg-user-dirs
+  fonts-dejavu-core curl ca-certificates zstd pciutils usbutils xdg-utils xdg-user-dirs \
+  parted dosfstools e2fsprogs squashfs-tools efibootmgr grub2-common grub-pc-bin \
+  grub-efi-amd64-bin grub-efi-amd64-signed shim-signed
 
 # Firefox from Mozilla's official package source (Ubuntu's own is a snap).
 install -d "$R/etc/apt/keyrings"
@@ -53,36 +57,55 @@ in_root apt-get update -q
 in_root apt-get install -y -q --no-install-recommends firefox
 
 echo "==> Orvyn desktop, artwork and identity"
-cp -r "$SRC/rootfs/." "$R/"
-install -d "$R/usr/lib/python3/dist-packages/orvyn"
-install -m 644 "$SRC"/src/orvyn/*.py "$R/usr/lib/python3/dist-packages/orvyn/"
+# Everything Orvyn-specific goes into one package, so it can be updated later.
+D=$WORK/deb
+mkdir -p "$D"/DEBIAN "$D"/usr/lib/python3/dist-packages/orvyn "$D"/usr/lib/orvyn \
+  "$D"/usr/share/orvyn "$D"/usr/share/icons/Orvyn/scalable/apps "$D"/usr/share/plymouth/themes/orvyn
+cp -r "$SRC/rootfs/usr/." "$D/usr/"
+cp -r "$SRC/rootfs/etc/orvyn" "$WORK/etc-orvyn" && mkdir -p "$D/etc" && mv "$WORK/etc-orvyn" "$D/etc/orvyn"
+install -m 644 "$SRC"/src/orvyn/*.py "$D/usr/lib/python3/dist-packages/orvyn/"
+install -m 755 "$SRC/lib/install.sh" "$D/usr/lib/orvyn/install.sh"
+install -m 755 "$SRC/lib/update.py" "$D/usr/bin/orvyn-update"
 python3 "$SRC/assets/generate.py" "$WORK/art"
-install -d "$R/usr/share/orvyn" "$R/usr/share/icons/Orvyn/scalable/apps" "$R/usr/share/plymouth/themes/orvyn"
-cp -r "$WORK/art/wallpapers" "$R/usr/share/orvyn/"
-cp "$WORK"/art/icons/*.svg "$R/usr/share/icons/Orvyn/scalable/apps/"
+cp -r "$WORK/art/wallpapers" "$D/usr/share/orvyn/"
+cp "$WORK"/art/icons/*.svg "$D/usr/share/icons/Orvyn/scalable/apps/"
 printf '[Icon Theme]\nName=Orvyn\nInherits=Adwaita\nDirectories=scalable/apps\n\n[scalable/apps]\nSize=64\nMinSize=8\nMaxSize=512\nType=Scalable\n' \
-  > "$R/usr/share/icons/Orvyn/index.theme"
+  > "$D/usr/share/icons/Orvyn/index.theme"
 for n in back logo name dot; do
-  rsvg-convert "$WORK/art/plymouth/$n.svg" -o "$R/usr/share/plymouth/themes/orvyn/$n.png"
+  rsvg-convert "$WORK/art/plymouth/$n.svg" -o "$D/usr/share/plymouth/themes/orvyn/$n.png"
 done
-cp "$SRC"/plymouth/orvyn.{plymouth,script} "$R/usr/share/plymouth/themes/orvyn/"
+cp "$SRC"/plymouth/orvyn.{plymouth,script} "$D/usr/share/plymouth/themes/orvyn/"
+cat > "$D/DEBIAN/control" <<CONTROL
+Package: orvyn-desktop
+Version: $VERSION
+Architecture: all
+Maintainer: Orvyn OS <noreply@example.invalid>
+Depends: python3, python3-gi
+Description: Orvyn OS desktop, apps, artwork, installer and updater
+CONTROL
+dpkg-deb --root-owner-group --build "$D" "$WORK/orvyn-desktop_${VERSION}_all.deb"
+(cd "$WORK" && sha256sum "orvyn-desktop_${VERSION}_all.deb" > "orvyn-desktop_${VERSION}_all.deb.sha256")
+cp "$WORK/orvyn-desktop_${VERSION}_all.deb" "$R/tmp/orvyn.deb"
+in_root dpkg -i /tmp/orvyn.deb
+rm "$R/tmp/orvyn.deb"
+install -D -m 644 "$SRC/rootfs/etc/gtk-3.0/settings.ini" "$R/etc/gtk-3.0/settings.ini"
 in_root update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth \
   /usr/share/plymouth/themes/orvyn/orvyn.plymouth 200
 in_root update-alternatives --set default.plymouth /usr/share/plymouth/themes/orvyn/orvyn.plymouth
 echo "FRAMEBUFFER=y" > "$R/etc/initramfs-tools/conf.d/splash"
 
 cat > "$R/etc/os-release" <<'OS'
-PRETTY_NAME="Orvyn OS 1.0"
+PRETTY_NAME="Orvyn OS 1.1"
 NAME="Orvyn OS"
 ID=orvyn
 ID_LIKE="ubuntu debian"
-VERSION="1.0"
-VERSION_ID="1.0"
+VERSION="1.1"
+VERSION_ID="1.1"
 VERSION_CODENAME=noble
 UBUNTU_CODENAME=noble
 OS
-printf 'DISTRIB_ID=Orvyn\nDISTRIB_RELEASE=1.0\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Orvyn OS 1.0"\n' > "$R/etc/lsb-release"
-echo 'Orvyn OS 1.0 \n \l' > "$R/etc/issue"
+printf 'DISTRIB_ID=Orvyn\nDISTRIB_RELEASE=1.1\nDISTRIB_CODENAME=noble\nDISTRIB_DESCRIPTION="Orvyn OS 1.1"\n' > "$R/etc/lsb-release"
+echo 'Orvyn OS 1.1 \n \l' > "$R/etc/issue"
 printf 'export USERNAME="orvyn"\nexport USERFULLNAME="Orvyn"\nexport HOST="orvyn"\nexport BUILD_SYSTEM="Ubuntu"\nexport FLAVOUR="Orvyn"\n' > "$R/etc/casper.conf"
 install -d "$R/etc/lightdm/lightdm.conf.d"
 printf '[Seat:*]\nautologin-user=orvyn\nautologin-user-timeout=0\nautologin-session=orvyn\nuser-session=orvyn\n' \
@@ -107,7 +130,7 @@ cp "$(ls "$R"/boot/vmlinuz-* | sort -V | tail -1)" "$ISO/casper/vmlinuz"
 cp "$(ls "$R"/boot/initrd.img-* | sort -V | tail -1)" "$ISO/casper/initrd"
 mksquashfs "$R" "$ISO/casper/filesystem.squashfs" -comp xz -b 1M -noappend -no-progress
 du -sx --block-size=1 "$R" | cut -f1 > "$ISO/casper/filesystem.size"
-echo "Orvyn OS 1.0 amd64" > "$ISO/.disk/info"
+echo "Orvyn OS 1.1 amd64" > "$ISO/.disk/info"
 cat > "$ISO/boot/grub/grub.cfg" <<'GRUB'
 set timeout=5
 set color_normal=light-gray/black

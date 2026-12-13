@@ -9,4 +9,5 @@ Build (Ubuntu 24.04): `sudo bash orvyn/build.sh /some/empty/folder`
 
 Test: `python3 orvyn/test/boot_test.py ISO bios-cd|uefi-usb|secureboot-usb results`
 
-The ISO is live only; there is no disk installer yet.
+Run "Install Orvyn" from the live system to install (erases the chosen drive; no dual boot).
+Updates: Settings > Updates, or `orvyn-update`. Desktop updates come from this repository's releases.

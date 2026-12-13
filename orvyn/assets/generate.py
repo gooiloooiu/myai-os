@@ -55,6 +55,8 @@ ICONS = {
     "orvyn-assistant": tile(f'<path d="M32 13l5 14 14 5-14 5-5 14-5-14-14-5 14-5z" fill="{EMBER}"/>'
                             f'<circle cx="46" cy="18" r="4" fill="{TEAL}"/>', "#3a2a55", "#171230"),
     "orvyn-welcome": tile(mark(32, 32, 17)),
+    "orvyn-installer": tile(line("M32 13v24M22 28l10 10 10-10", TEAL, 5) +
+                            line("M17 40v9h30v-9", EMBER, 5)),
     "orvyn-power": svg(64, 64, line("M32 12v20", PAPER, 6) +
                        line("M21 20a21 21 0 1 0 22 0", PAPER, 6)),
     "orvyn-web": tile(f'<circle cx="32" cy="32" r="18" fill="none" stroke="{TEAL}" stroke-width="4"/>' +

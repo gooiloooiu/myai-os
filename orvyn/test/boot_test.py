@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Boot the ISO in QEMU, collect the in-system self-test results and screenshots.
 
-Usage: boot_test.py ISO MODE OUTDIR    MODE: bios-cd | uefi-usb | secureboot-usb
+Usage: boot_test.py ISO MODE OUTDIR
+MODE: bios-cd | uefi-usb | secureboot-usb | install | disk-secureboot | disk-bios
+"install" installs to a virtual drive; the "disk-" modes then boot that drive without the ISO.
 Exit code 0 only if every test passed and the machine powered off cleanly.
 """
 import json
@@ -15,6 +17,10 @@ import time
 REQUIRED = ["shell", "welcome", "launcher", "app-files", "app-terminal", "app-notes",
             "app-assistant", "app-monitor", "app-settings", "app-web", "network", "audio",
             "services"]
+
+
+INSTALL_REQUIRED = ["shell", "welcome", "installer-window", "install"]
+DISK = "/tmp/orvyn-disk.qcow2"
 
 
 class Qmp:
@@ -46,10 +52,16 @@ def main(iso, mode, out):
     cmd = ["qemu-system-x86_64", *accel, "-m", "4096", "-smp", "2",
            "-display", "none", "-vga", "std", "-no-reboot",
            "-serial", f"file:{serial}", "-qmp", f"unix:{sock},server,nowait",
-           "-fw_cfg", "name=opt/orvyn/selftest,string=1",
+           "-fw_cfg", f"name=opt/orvyn/selftest,string={'install' if mode == 'install' else '1'}",
            "-nic", "user,model=virtio-net-pci",
            "-audiodev", "none,id=a0", "-device", "intel-hda", "-device", "hda-duplex,audiodev=a0"]
-    if mode == "secureboot-usb":
+    secure_mode = mode in ("secureboot-usb", "install", "disk-secureboot")
+    if mode == "install":
+        subprocess.run(["qemu-img", "create", "-f", "qcow2", DISK, "24G"], check=True)
+    if mode == "install" or mode.startswith("disk-"):
+        cmd += ["-drive", f"if=none,id=hd,format=qcow2,file={DISK}",
+                "-device", "virtio-blk-pci,drive=hd" + (",bootindex=0" if mode.startswith("disk-") else "")]
+    if secure_mode:
         shutil.copy("/usr/share/OVMF/OVMF_VARS_4M.ms.fd", f"/tmp/vars-{mode}.fd")
         cmd += ["-machine", "q35,smm=on", "-global", "driver=cfi.pflash01,property=secure,value=on",
                 "-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd",
@@ -59,10 +71,10 @@ def main(iso, mode, out):
         cmd += ["-machine", "q35",
                 "-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd",
                 "-drive", f"if=pflash,format=raw,file=/tmp/vars-{mode}.fd"]
-    if mode.endswith("usb"):  # same path a USB stick takes on a real PC
+    if mode.endswith("usb") or mode == "install":  # same path a USB stick takes on a real PC
         cmd += ["-device", "qemu-xhci", "-drive", f"if=none,id=stick,format=raw,readonly=on,file={iso}",
                 "-device", "usb-storage,drive=stick,bootindex=0,removable=on"]
-    else:
+    elif not mode.startswith("disk-"):
         cmd += ["-cdrom", iso, "-boot", "d"]
 
     vm = subprocess.Popen(cmd)
@@ -73,7 +85,7 @@ def main(iso, mode, out):
         qmp.command("screendump", filename=os.path.abspath(f"{out}/{mode}-{name}.ppm"))
 
     lines, done_at = [], None
-    while vm.poll() is None and time.monotonic() - start < 1200:
+    while vm.poll() is None and time.monotonic() - start < (2100 if mode == "install" else 1200):
         time.sleep(1)
         elapsed = time.monotonic() - start
         if not lines and splash < 30 and elapsed > 8 + splash * 2:
@@ -102,9 +114,12 @@ def main(iso, mode, out):
         time.sleep(2)
         vm.kill()
     passed = {l.split()[1] for l in lines if l.startswith("ORVYN-TEST ") and l.split()[2] == "PASS"}
-    missing = [t for t in REQUIRED if t not in passed]
-    firmware = "firmware=bios" if mode.startswith("bios") else "firmware=uefi"
-    secure = "secureboot=on" if mode.startswith("secureboot") else "secureboot=off"
+    required = INSTALL_REQUIRED if mode == "install" else REQUIRED + ["updater-present"]
+    if mode.startswith("disk-"):
+        required = required + ["installed", "apt-update"]
+    missing = [t for t in required if t not in passed]
+    firmware = "firmware=bios" if "bios" in mode else "firmware=uefi"
+    secure = "secureboot=on" if secure_mode else "secureboot=off"
     booted = any(l.startswith("ORVYN-BOOT") and firmware in l and secure in l for l in lines)
     ok = clean and booted and not missing and any(l == "ORVYN-DONE failures=0" for l in lines)
     with open(f"{out}/report-{mode}.txt", "w", encoding="utf-8") as fh:

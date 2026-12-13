@@ -9,20 +9,20 @@ permissions:
 jobs:
   build-test-release:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - name: Build ISO
-        run: sudo bash orvyn/build.sh "$RUNNER_TEMP/work"
+        run: sudo ORVYN_BUILD=${{ github.run_number }} bash orvyn/build.sh "$RUNNER_TEMP/work"
       - name: Install test tools
         run: |
-          sudo apt-get install -y -q qemu-system-x86 ovmf imagemagick
+          sudo apt-get install -y -q qemu-system-x86 qemu-utils ovmf imagemagick
           sudo chmod 666 /dev/kvm
       - name: Boot tests (BIOS, UEFI, Secure Boot)
         run: |
-          ISO="$RUNNER_TEMP/work/orvyn-os-1.0-amd64.iso"
+          ISO="$RUNNER_TEMP/work/orvyn-os-1.1-amd64.iso"
           status=0
-          for mode in bios-cd uefi-usb secureboot-usb; do
+          for mode in bios-cd uefi-usb secureboot-usb install disk-secureboot disk-bios; do
             python3 orvyn/test/boot_test.py "$ISO" $mode results || status=1
           done
           for f in results/*.ppm; do [ -e "$f" ] && convert "$f" "${f%.ppm}.png" && rm "$f"; done
@@ -46,10 +46,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp "$RUNNER_TEMP"/work/orvyn-os-1.0-amd64.iso* "$RUNNER_TEMP/work/packages.txt" .
+          cp "$RUNNER_TEMP"/work/orvyn-os-1.1-amd64.iso* "$RUNNER_TEMP/work/packages.txt" .
           cat results/report-*.txt > test-report.txt
           tar czf screenshots.tar.gz results
-          gh release create "orvyn-v1.0-${{ github.run_number }}" orvyn-os-1.0-amd64.iso orvyn-os-1.0-amd64.iso.sha256 \
+          cp "$RUNNER_TEMP"/work/orvyn-desktop_*_all.deb* .
+          gh release create "orvyn-v1.1-${{ github.run_number }}" orvyn-os-1.1-amd64.iso orvyn-os-1.1-amd64.iso.sha256 orvyn-desktop_*_all.deb* \
             test-report.txt screenshots.tar.gz packages.txt --latest \
-            --title "Orvyn OS 1.0 (build ${{ github.run_number }})" \
-            --notes "Passed automated boot tests in QEMU: BIOS, UEFI and UEFI Secure Boot. Not yet tested on physical hardware."
+            --title "Orvyn OS 1.1 (build ${{ github.run_number }})" \
+            --notes "Passed automated boot tests in QEMU: BIOS, UEFI and UEFI Secure Boot, plus install to a virtual drive and boot from it. Not yet tested on physical hardware."

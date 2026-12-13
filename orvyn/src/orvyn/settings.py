@@ -35,6 +35,7 @@ class Settings(common.AppWindow):
         self.add(box)
         for name, builder in (("Appearance", self.appearance), ("Network", self.network),
                               ("Sound", self.sound), ("Display", self.display),
+                              ("Updates", self.updates),
                               ("About", self.about)):
             scroll = Gtk.ScrolledWindow()
             scroll.add(builder())
@@ -188,6 +189,31 @@ class Settings(common.AppWindow):
         combo.connect("changed", lambda c: common.spawn(
             ["xrandr", "--output", output_name, "--mode", c.get_active_text()]))
         box.add(combo)
+        return box
+
+    def updates(self):
+        box = page()
+        box.add(common.label("Updates", "title"))
+        status = common.label("Press Check to look for a new Orvyn version.")
+        box.add(status)
+
+        def check(*_):
+            status.set_text("Checking…")
+            common.run_async(["orvyn-update", "check"], lambda _c, text: status.set_text(text.strip()))
+
+        def run(action):
+            common.spawn([sys.executable, "-m", "orvyn.terminal", "--", "bash", "-c",
+                          f"sudo orvyn-update {action}; read -rp 'Press Enter to close.'"])
+
+        for text, action in (("Check", check),
+                             ("Update Orvyn apps", lambda *_: run("desktop")),
+                             ("Update system (kernel, drivers, Firefox)", lambda *_: run("system"))):
+            button = Gtk.Button(label=text, halign=Gtk.Align.START)
+            button.connect("clicked", action)
+            box.add(button)
+        if common.LIVE:
+            box.add(common.label("You are running from the USB stick: app updates are lost at "
+                                 "restart, and system updates need an installed system.", "dim"))
         return box
 
     def about(self):

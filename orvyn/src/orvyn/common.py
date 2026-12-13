@@ -11,7 +11,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
-VERSION = "1.0"
+VERSION = "1.1"
 SHARE = os.environ.get("ORVYN_SHARE", "/usr/share/orvyn")
 CONFIG_DIR = os.path.join(GLib.get_user_config_dir(), "orvyn")
 CONFIG = os.path.join(CONFIG_DIR, "config.json")
@@ -28,6 +28,9 @@ APPS = [  # (module, name, icon, description)
     ("settings", "Settings", "orvyn-settings", "Look, network, sound, display"),
     ("welcome", "Welcome", "orvyn-welcome", "A quick tour"),
 ]
+LIVE = os.path.isdir("/cdrom/casper")  # running from the USB stick, not installed
+if LIVE:
+    APPS.append(("installer", "Install Orvyn", "orvyn-installer", "Put Orvyn on a drive"))
 
 
 def load_config():

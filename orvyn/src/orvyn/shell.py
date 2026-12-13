@@ -207,7 +207,7 @@ class Dock:
         self.buttons = {}
         self.add_button("orvyn-logo", "All apps", lambda *_: launcher.toggle())
         for module, name, icon_name, _ in common.APPS:
-            if module != "welcome":
+            if module not in ("welcome", "installer"):
                 self.buttons[icon_name] = self.add_button(
                     icon_name, name, lambda _b, m=module, i=icon_name: self.open(m, i))
         self.others = Gtk.Box(spacing=4)

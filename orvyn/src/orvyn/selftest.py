@@ -14,7 +14,8 @@ FLAG = "/sys/firmware/qemu_fw_cfg/by_name/opt/orvyn/selftest/raw"
 
 def requested():
     subprocess.run(["sudo", "-n", "modprobe", "qemu_fw_cfg"], capture_output=True)
-    return common.output(["sudo", "-n", "cat", FLAG])[1].strip() == "1"
+    value = common.output(["sudo", "-n", "cat", FLAG])[1].strip()
+    return value if value in ("1", "install") else None
 
 
 def report(text):
@@ -51,7 +52,8 @@ def secure_boot():
 
 
 def main():
-    if not requested():
+    mode = requested()
+    if not mode:
         return
     failures = []
 
@@ -66,6 +68,21 @@ def main():
                                         ("orvyn desktop", "orvyn bar", "orvyn dock")), 90))
     check("welcome", wait_for(lambda: "orvyn-welcome" in windows(), 60))
     shot("welcome")
+    if mode == "install":
+        subprocess.run(["pkill", "-f", "orvyn.welcome"])
+        common.launch("installer")
+        check("installer-window", wait_for(lambda: "orvyn-installer" in windows(), 60))
+        shot("installer")
+        done = subprocess.run(["sudo", "-n", "/usr/lib/orvyn/install.sh", "install", "/dev/vda",
+                               "tester", "UTC", "yes", "--selftest"], input="test-password\n",
+                              capture_output=True, text=True, timeout=1500)
+        for row in (done.stdout + done.stderr).splitlines()[-40:]:
+            report(f"LOG {row}")
+        check("install", done.returncode == 0)
+        report(f"DONE failures={len(failures)} {' '.join(failures)}".rstrip())
+        time.sleep(2)
+        subprocess.run(["systemctl", "poweroff"])
+        return
     subprocess.run(["pkill", "-f", "orvyn.welcome"])
     time.sleep(2)
     shot("desktop")
@@ -96,6 +113,10 @@ def main():
         ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])[0] == 0, 30))
     failed = common.output(["systemctl", "--failed", "--no-legend", "--plain"])[1].strip()
     check("services", not failed, " | ".join(failed.splitlines()))
+    if not common.LIVE:
+        check("installed", common.output(["findmnt", "-no", "FSTYPE", "/"])[1].strip() == "ext4")
+        check("apt-update", common.output(["sudo", "-n", "apt-get", "update"], 300)[0] == 0)
+    check("updater-present", common.output(["dpkg-query", "-W", "orvyn-desktop"])[0] == 0)
     os.kill(shell_pid, 0)
     memory = {}
     with open("/proc/meminfo", encoding="ascii") as fh:
