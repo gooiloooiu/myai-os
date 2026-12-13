@@ -84,7 +84,8 @@ def main(iso, mode, out):
                 text = fh.read()
         except OSError:
             continue
-        found = [l.strip() for l in text.split("\n")[:-1] if l.strip().startswith("ORVYN-")]
+        # UEFI firmware may leave screen codes on the same line, before our text.
+        found = [l[l.index("ORVYN-"):].strip() for l in text.split("\n")[:-1] if "ORVYN-" in l]
         for line in found[seen:]:
             print(f"[{mode} {elapsed:4.0f}s] {line}", flush=True)
             if line.startswith("ORVYN-SHOT "):
