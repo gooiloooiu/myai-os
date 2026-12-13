@@ -45,6 +45,7 @@ mkdir -p $R/etc/skel/Desktop
 icon() { printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\nIcon=%s\nTerminal=false\n' "$2" "$3" "$4" > $R/etc/skel/Desktop/$1.desktop; chmod 755 $R/etc/skel/Desktop/$1.desktop; }
 icon ai "AI Chat" "xfce4-terminal --title=AI -x myai-chat" utilities-terminal
 icon web "Internet" "epiphany-browser" web-browser
+icon google "Google Search" "epiphany-browser https://www.google.com" system-search
 icon term "Terminal" "xfce4-terminal" utilities-terminal
 icon cpu "CPU and Memory" "xfce4-taskmanager" utilities-system-monitor
 icon gpu "GPU Monitor" "xfce4-terminal -x nvtop" video-display
