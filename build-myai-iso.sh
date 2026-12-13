@@ -337,8 +337,8 @@ import cairo
 TAU = 2 * math.pi
 rnd = random.Random(7)
 STARS = [(rnd.random(), rnd.random(), rnd.uniform(.6, 2.4), rnd.random() * TAU) for _ in range(260)]
-BILLS = [(rnd.random(), rnd.random(), rnd.uniform(.7, 1.3), rnd.uniform(.02, .06), rnd.random() * TAU) for _ in range(22)]
-SKULLS = [(rnd.uniform(.08, .92), rnd.uniform(.15, .85), s, rnd.random() * TAU) for s in (1.5, 1.0, .8, 1.1, .7)]
+BILLS = [(rnd.random(), rnd.random(), rnd.uniform(.7, 1.3), rnd.uniform(.02, .06), rnd.random() * TAU) for _ in range(60)]
+SKULLS = [(rnd.uniform(.08, .92), rnd.uniform(.15, .85), s, rnd.random() * TAU) for s in (.45, .5, .4, .55, .6, .45, .5, .4, .7, .65, .8, .75, 1.0, .9, 1.1, .8, 1.5, 1.25)]
 
 def glow(c, x, y, r, rgb, a):
     g = cairo.RadialGradient(x, y, 0, x, y, r)
@@ -356,10 +356,8 @@ def stamp(c, surf, x, y, scale=1, angle=0, alpha=1):
     c.save(); c.translate(x, y); c.rotate(angle); c.scale(scale, scale)
     w, h = surf.get_width(), surf.get_height()
     c.set_source_surface(surf, -w / 2, -h / 2)
-    if w == 128:  # soft particles need no smooth filtering; only touch their own area
-        c.get_source().set_filter(cairo.FILTER_FAST); c.rectangle(-w / 2, -h / 2, w, h); c.clip()
-    else:
-        c.rectangle(-w / 2, -h / 2, w, h); c.clip()
+    c.get_source().set_filter(cairo.FILTER_FAST)  # speed matters more than smooth edges
+    c.rectangle(-w / 2, -h / 2, w, h); c.clip()
     c.paint_with_alpha(alpha); c.restore()
 
 def puff(rgb):
@@ -454,24 +452,40 @@ def fire(c, t, p):
         c.restore()
     c.restore()
 
+def frames(n, size, paint):
+    out = []
+    for i in range(n):
+        out.append(sprite(size, size, lambda c: paint(c, i / n)))
+    return out
+
+def flames():
+    if "flames" not in CACHE:
+        def paint(c, phase):
+            c.scale(.5, .5); c.translate(0, 150); fire(c, phase, 1.0)
+        CACHE["flames"] = frames(20, 300, paint)
+    return CACHE["flames"]
+
+def blasts():
+    if "blasts" not in CACHE:
+        def paint(c, f):
+            boom(c, random.Random(5), 0, 0, 120, f)
+        CACHE["blasts"] = frames(24, 560, paint)
+    return CACHE["blasts"]
+
 def skull(c, w, h, t, u, v, s, p):
     c.save()
     c.translate(u * w + math.sin(t * .4 + p) * w * .07, v * h + math.cos(t * .55 + p) * h * .08)
     c.scale(s * h / 1080, s * h / 1080); c.rotate(math.sin(t * .8 + p) * .25)
-    glow(c, 0, -20, 240, (1, .35, 0), .4)
-    fire(c, t, p)
+    stamp(c, flames()[int((t * .9 + p) * 20) % 20], 0, -150, 2)
     stamp(c, assets()["skull"], 0, 0)
     c.set_operator(cairo.OPERATOR_ADD)
     pulse = .75 + .25 * math.sin(t * 6 + p)
     for x in (-46, 46):
-        glow(c, x, 3, 30, (1, .2, 0), pulse)
+        glow(c, x, 3, 22, (1, .2, 0), pulse)
         glow(c, x, 3, 8, (1, .95, .5), pulse)
     c.restore()
 
-def explosion(c, w, h, t, i):
-    n, f = divmod(t / 2.6 + i / 4, 1)
-    r = random.Random(int(n) * 11 + i)
-    x, y, size = r.random() * w, r.random() * h, h * r.uniform(.14, .27)
+def boom(c, r, x, y, size, f):
     a = (1 - f) ** 1.4
     art = assets()
     for k in range(7):
@@ -482,14 +496,22 @@ def explosion(c, w, h, t, i):
         ang, d = r.random() * TAU, size * r.uniform(0, .95) * f ** .45
         stamp(c, art["core" if d < size * .25 else "fire" if d < size * .6 else "ember"], x + math.cos(ang) * d, y + math.sin(ang) * d, size / 170 * (1.2 - f * .6), 0, a * .65)
     glow(c, x, y, size * (.4 + f), (1, .8, .35), a ** 3 * .6)
-    c.set_line_width(max(1, h / 360 * a)); c.set_line_cap(cairo.LINE_CAP_ROUND)
+    c.set_line_width(max(1, 3 * a)); c.set_line_cap(cairo.LINE_CAP_ROUND)
     for k in range(40):
         ang, far = r.random() * TAU, size * r.uniform(.8, 2.2) * f ** .55
         c.move_to(x + math.cos(ang) * far * .8, y + math.sin(ang) * far * .8)
         c.line_to(x + math.cos(ang) * far, y + math.sin(ang) * far)
         c.set_source_rgba(1, r.uniform(.5, .95), .2, a); c.stroke()
     if f < .5:
-        c.arc(x, y, size * f * 3, 0, TAU); c.set_source_rgba(1, .7, .4, .5 - f); c.set_line_width(h / 270); c.stroke()
+        c.arc(x, y, size * f * 3, 0, TAU); c.set_source_rgba(1, .7, .4, .5 - f); c.set_line_width(4); c.stroke()
+    c.restore()
+
+def explosion(c, w, h, t, i):
+    n, f = divmod(t / 2.6 + i / 7, 1)
+    r = random.Random(int(n) * 11 + i)
+    x, y, size = r.random() * w, r.random() * h, h * r.uniform(.08, .2)
+    c.save(); c.set_operator(cairo.OPERATOR_ADD)
+    stamp(c, blasts()[int(f * 24)], x, y, size / 120, r.random() * TAU)
     c.restore()
 
 def space(w, h):
@@ -514,11 +536,12 @@ def space(w, h):
 def draw(c, w, h, t):
     if CACHE.get("size") != (w, h):
         CACHE["size"], CACHE["space"] = (w, h), space(w, h)
-    c.set_operator(cairo.OPERATOR_SOURCE); c.set_source_surface(CACHE["space"], 0, 0); c.paint(); c.set_operator(cairo.OPERATOR_OVER)
+    c.set_operator(cairo.OPERATOR_SOURCE); flames(); blasts()
+    c.set_source_surface(CACHE["space"], 0, 0); c.paint(); c.set_operator(cairo.OPERATOR_OVER)
     for u, v, s, p in STARS[:30]:
         a = max(0, math.sin(t * 2 + p))
         glow(c, u * w, v * h, s * 5, (.8, .9, 1), a * .8)
-    for i in range(4):
+    for i in range(7):
         explosion(c, w, h, t, i)
     for b in BILLS:
         bill(c, w, h, t, *b)
