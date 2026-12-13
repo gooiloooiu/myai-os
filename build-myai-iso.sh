@@ -18,7 +18,8 @@ chroot $R apt-get update -q
 chroot $R apt-get install -y -q --no-install-recommends linux-generic linux-firmware casper systemd-sysv sudo \
   xorg xfce4 xfce4-terminal xfce4-taskmanager lightdm lightdm-gtk-greeter network-manager network-manager-gnome \
   epiphany-browser htop nvtop pciutils curl ca-certificates zstd dbus-x11 policykit-1-gnome adwaita-icon-theme-full fonts-dejavu \
-  librsvg2-common elementary-xfce-icon-theme
+  librsvg2-common elementary-xfce-icon-theme \
+  gnome-software packagekit appstream
 echo -e 'export USERNAME="myai"\nexport USERFULLNAME="MyAI"\nexport HOST="myai-os"\nexport BUILD_SYSTEM="Ubuntu"\nexport FLAVOUR="MyAI"' > $R/etc/casper.conf
 printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > $R/etc/netplan/01-nm.yaml; chmod 600 $R/etc/netplan/01-nm.yaml
 cat > $R/usr/local/bin/myai-chat <<'EOF'
@@ -49,6 +50,7 @@ icon google "Google Search" "epiphany-browser https://www.google.com" system-sea
 icon term "Terminal" "xfce4-terminal" utilities-terminal
 icon cpu "CPU and Memory" "xfce4-taskmanager" utilities-system-monitor
 icon gpu "GPU Monitor" "xfce4-terminal -x nvtop" video-display
+icon store "App Store" "gnome-software" system-software-install
 icon net "Network" "nm-connection-editor" network-workgroup
 mkdir -p $R/etc/lightdm/lightdm.conf.d $R/etc/xdg/xfce4/xfconf/xfce-perchannel-xml
 printf '[Seat:*]\nautologin-user=myai\nautologin-user-timeout=0\nautologin-session=xfce\nuser-session=xfce\n' > $R/etc/lightdm/lightdm.conf.d/50-myai.conf
@@ -60,22 +62,53 @@ EOF
 mkdir -p $R/usr/share/backgrounds/xfce
 cat > $R/usr/share/pixmaps/myai-logo.svg <<'SVG'
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
-<rect width="1920" height="1080" fill="#17122b"/>
+<defs><linearGradient id="rgb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff0040"/><stop offset=".2" stop-color="#ff9a00"/><stop offset=".4" stop-color="#f5ff00"/><stop offset=".6" stop-color="#00ff85"/><stop offset=".8" stop-color="#00b3ff"/><stop offset="1" stop-color="#b400ff"/></linearGradient></defs>
+<rect width="1920" height="1080" fill="#0b0814"/>
+<path d="M0 120C480 -40 1440 280 1920 120" fill="none" stroke="url(#rgb)" stroke-width="10" opacity="0.9"/>
+<path d="M0 180C480 20 1440 340 1920 180" fill="none" stroke="url(#rgb)" stroke-width="4" opacity="0.5"/>
+<path d="M0 930C480 770 1440 1090 1920 930" fill="none" stroke="url(#rgb)" stroke-width="4" opacity="0.5"/>
+<path d="M0 1000C480 840 1440 1160 1920 1000" fill="none" stroke="url(#rgb)" stroke-width="14" opacity="0.9"/>
+<circle cx="960" cy="500" r="330" fill="none" stroke="url(#rgb)" stroke-width="30"/>
 <circle cx="960" cy="500" r="290" fill="#ffd23f"/>
 <path d="M760 355q70-75 150-35M1160 355q-70-75-150-35" fill="none" stroke="#17122b" stroke-width="22" stroke-linecap="round"/>
 <circle cx="855" cy="440" r="66" fill="#fff"/><circle cx="1065" cy="440" r="66" fill="#fff"/>
 <circle cx="855" cy="440" r="20" fill="#17122b"/><circle cx="1065" cy="440" r="20" fill="#17122b"/>
 <ellipse cx="960" cy="640" rx="92" ry="112" fill="#17122b"/>
 <ellipse cx="960" cy="705" rx="56" ry="34" fill="#ff5d73"/>
-<text x="960" y="920" font-family="DejaVu Sans" font-weight="bold" font-size="96" fill="#fff" text-anchor="middle">MyAI OS</text>
+<text x="960" y="920" font-family="DejaVu Sans" font-weight="bold" font-size="96" fill="url(#rgb)" text-anchor="middle">MyAI OS</text>
 </svg>
 SVG
 for f in $R/usr/share/backgrounds/xfce/*; do ln -sf /usr/share/pixmaps/myai-logo.svg "$f"; done
 sed -i 's/^Icon=utilities-terminal$/Icon=\/usr\/share\/pixmaps\/myai-logo.svg/' $R/etc/skel/Desktop/ai.desktop
+# RGB styling: panels, title bars, menus, terminal and boot menu
+mkdir -p $R/etc/skel/.config/gtk-3.0 $R/etc/skel/.config/xfce4/terminal
+cat > $R/etc/skel/.config/gtk-3.0/gtk.css <<'CSS'
+.xfce4-panel { background-color: #0b0814; background-image: linear-gradient(90deg,#ff0040,#ff9a00,#00c853,#00a6ff,#b400ff); color: #fff; }
+.xfce4-panel button, .xfce4-panel label { color: #fff; text-shadow: 0 1px 2px #000; }
+headerbar, menubar { border-bottom: 3px solid; border-image: linear-gradient(90deg,#ff0040,#ff9a00,#f5ff00,#00ff85,#00b3ff,#b400ff) 1; }
+menu { border: 2px solid #b400ff; }
+menuitem:hover { background-image: linear-gradient(90deg,#ff0040,#b400ff,#00a6ff); color: #fff; }
+CSS
+cat > $R/etc/skel/.config/xfce4/terminal/terminalrc <<'CONF'
+[Configuration]
+ColorBackground=#0b0814
+ColorForeground=#00ffd5
+ColorCursor=#ff00aa
+ColorPalette=#1a1a2e;#ff0040;#00ff85;#f5ff00;#00a6ff;#b400ff;#00ffd5;#dddddd;#555577;#ff5c8a;#7dffc0;#fbff80;#6fcbff;#d580ff;#80ffee;#ffffff
+CONF
+echo "PS1='\[\e[1;31m\]\u\[\e[33m\]@\[\e[32m\]\h \[\e[36m\]\w \[\e[35m\]\$ \[\e[0m\]'" >> $R/etc/skel/.bashrc
+# App Store may install software without a password, as sudo already can
+mkdir -p $R/etc/polkit-1/rules.d
+cat > $R/etc/polkit-1/rules.d/49-myai-store.rules <<'RULES'
+polkit.addRule(function(action, subject) {
+  if (action.id.indexOf("org.freedesktop.packagekit.") == 0 && subject.isInGroup("sudo")) return polkit.Result.YES;
+});
+RULES
 # Make it smaller
-rm -rf $R/usr/share/doc/* $R/usr/share/man/* $R/var/lib/apt/lists/*
+rm -rf $R/usr/share/doc/* $R/usr/share/man/*
 find $R/usr/share/locale -mindepth 1 -maxdepth 1 ! -name 'en*' ! -name locale.alias -exec rm -rf {} +
 chroot $R update-initramfs -u
+chroot $R apt-get update -q
 chroot $R apt-get clean
 rm $R/usr/sbin/policy-rc.d
 ln -sf ../run/systemd/resolve/stub-resolv.conf $R/etc/resolv.conf
@@ -89,6 +122,9 @@ du -sx --block-size=1 $R | cut -f1 > iso/casper/filesystem.size
 echo "MyAI OS 1.0 amd64" > iso/.disk/info
 cat > iso/boot/grub/grub.cfg <<'EOF'
 set timeout=5
+set color_normal=light-cyan/black
+set menu_color_normal=light-magenta/black
+set menu_color_highlight=black/light-green
 menuentry "MyAI OS" {
   linux /casper/vmlinuz boot=casper ignore_uuid quiet splash ---
   initrd /casper/initrd
