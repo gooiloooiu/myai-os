@@ -18,7 +18,24 @@ jobs:
         run: |
           sudo apt-get install -y -q qemu-system-x86 qemu-utils ovmf imagemagick
           sudo chmod 666 /dev/kvm
-      - name: Boot tests (BIOS, UEFI, Secure Boot)
+      - name: Make a Ventoy USB image holding the ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh release download --repo ventoy/Ventoy --pattern 'ventoy-*-linux.tar.gz' --output ventoy.tar.gz
+          mkdir ventoy && tar xzf ventoy.tar.gz -C ventoy --strip-components=1
+          truncate -s 5G ventoy.img
+          LOOP=$(sudo losetup -fP --show ventoy.img)
+          (cd ventoy && printf 'y\ny\n' | sudo sh Ventoy2Disk.sh -I "$LOOP")
+          sudo partprobe "$LOOP" && sudo udevadm settle
+          mkdir usb && sudo mount "${LOOP}p1" usb
+          sudo cp work/orvyn-os-1.1-amd64.iso usb/
+          sudo mkdir usb/ventoy
+          echo '{"control":[{"VTOY_MENU_TIMEOUT":"3"},{"VTOY_SECONDARY_BOOT_MENU":"0"}]}' | sudo tee usb/ventoy/ventoy.json
+          sudo umount usb && sudo losetup -d "$LOOP"
+          sudo chmod 644 ventoy.img
+      - name: Boot tests (BIOS, UEFI, Secure Boot, Ventoy, install)
         run: |
           ISO="$RUNNER_TEMP/work/orvyn-os-1.1-amd64.iso"
           status=0
@@ -26,6 +43,9 @@ jobs:
             python3 orvyn/test/boot_test.py "$ISO" $mode results || status=1
           done
           for f in results/*.ppm; do [ -e "$f" ] && convert "$f" "${f%.ppm}.png" && rm "$f"; done
+          for mode in ventoy-uefi ventoy-bios; do
+            python3 orvyn/test/boot_test.py "$RUNNER_TEMP/ventoy.img" $mode results || status=1
+          done
           exit $status
       - name: Keep test evidence
         if: always()

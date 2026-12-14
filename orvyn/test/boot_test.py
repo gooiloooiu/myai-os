@@ -3,6 +3,7 @@
 
 Usage: boot_test.py ISO MODE OUTDIR
 MODE: bios-cd | uefi-usb | secureboot-usb | install | disk-secureboot | disk-bios
+      ventoy-uefi | ventoy-bios  (give a Ventoy disk image instead of the ISO)
 "install" installs to a virtual drive; the "disk-" modes then boot that drive without the ISO.
 Exit code 0 only if every test passed and the machine powered off cleanly.
 """
@@ -59,19 +60,22 @@ def main(iso, mode, out):
     if mode == "install":
         subprocess.run(["qemu-img", "create", "-f", "qcow2", DISK, "24G"], check=True)
     if mode == "install" or mode.startswith("disk-"):
-        cmd += ["-drive", f"if=none,id=hd,format=qcow2,file={DISK}",
+        cmd += ["-drive", f"if=none,id=hd,format=qcow2,file={DISK}" + (",snapshot=on" if mode.startswith("disk-") else ""),
                 "-device", "virtio-blk-pci,drive=hd" + (",bootindex=0" if mode.startswith("disk-") else "")]
     if secure_mode:
         shutil.copy("/usr/share/OVMF/OVMF_VARS_4M.ms.fd", f"/tmp/vars-{mode}.fd")
         cmd += ["-machine", "q35,smm=on", "-global", "driver=cfi.pflash01,property=secure,value=on",
                 "-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd",
                 "-drive", f"if=pflash,format=raw,file=/tmp/vars-{mode}.fd"]
-    elif mode == "uefi-usb":
+    elif mode in ("uefi-usb", "ventoy-uefi"):
         shutil.copy("/usr/share/OVMF/OVMF_VARS_4M.fd", f"/tmp/vars-{mode}.fd")
         cmd += ["-machine", "q35",
                 "-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd",
                 "-drive", f"if=pflash,format=raw,file=/tmp/vars-{mode}.fd"]
-    if mode.endswith("usb") or mode == "install":  # same path a USB stick takes on a real PC
+    if mode.startswith("ventoy-"):
+        cmd += ["-device", "qemu-xhci", "-drive", f"if=none,id=stick,format=raw,snapshot=on,file={iso}",
+                "-device", "usb-storage,drive=stick,bootindex=0,removable=on"]
+    elif mode.endswith("usb") or mode == "install":  # same path a USB stick takes on a real PC
         cmd += ["-device", "qemu-xhci", "-drive", f"if=none,id=stick,format=raw,readonly=on,file={iso}",
                 "-device", "usb-storage,drive=stick,bootindex=0,removable=on"]
     elif not mode.startswith("disk-"):
