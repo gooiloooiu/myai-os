@@ -72,6 +72,15 @@ notebook header {{ background: #171f38; border: none; }}
 notebook tab:checked {{ box-shadow: inset 0 -3px @accent; }}
 progressbar trough, scale trough {{ background: #0d1326; min-height: 8px; border-radius: 4px; }}
 progressbar progress, scale highlight {{ background: @accent; min-height: 8px; border-radius: 4px; }}
+list, list row, stacksidebar list, placessidebar list {{ background-color: #0d1326; color: #eef1fb; }}
+list row label, stacksidebar row label, placessidebar row label {{ color: #eef1fb; }}
+list row:hover {{ background-color: #202a49; }}
+list row:selected {{ background-color: @accent; }}
+list row:selected label {{ color: #0b1020; }}
+menu, popover {{ background-color: #171f38; color: #eef1fb; border: 1px solid #34416d; padding: 4px; }}
+menuitem {{ color: #eef1fb; padding: 6px 14px; }}
+menuitem label {{ color: #eef1fb; }}
+menuitem:hover {{ background-color: #2b375e; }}
 .title {{ font-size: 24px; font-weight: bold; }}
 .dim {{ color: #9aa5cc; }}
 .bar {{ background-color: rgba(13,19,38,.92); }}

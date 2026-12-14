@@ -212,6 +212,7 @@ class Dock:
                     icon_name, name, lambda _b, m=module, i=icon_name: self.open(m, i))
         self.others = Gtk.Box(spacing=4)
         self.box.add(self.others)
+        self.extra = {}
         self.screen = None
 
     @staticmethod
@@ -245,26 +246,37 @@ class Dock:
             common.launch(module)
 
     def update(self):
+        """Refresh running markers. Buttons for other windows are only added or removed
+        when a window appears or goes, never rebuilt wholesale (that crashed GTK)."""
         for icon_name, button in self.buttons.items():
             context = button.get_style_context()
             (context.add_class if self.windows_for(icon_name) else context.remove_class)("running")
-        for child in self.others.get_children():
-            child.destroy()
+        wanted = {}
         if self.screen:
             known = set()
             for icon_name in self.buttons:
                 known.update(w.get_xid() for w in self.windows_for(icon_name))
-            for window in self.screen.get_windows():
-                if window.is_skip_tasklist() or window.get_xid() in known:
-                    continue
-                button = Gtk.Button(tooltip_text=window.get_name())
-                button.add(Gtk.Image.new_from_pixbuf(
-                    window.get_icon().scale_simple(44, 44, GdkPixbuf.InterpType.BILINEAR)))
-                button.connect("clicked", lambda _b, w=window: w.activate(
-                    Gtk.get_current_event_time()))
-                self.others.add(button)
-        self.others.show_all()
+            wanted = {w.get_xid(): w for w in self.screen.get_windows()
+                      if not w.is_skip_tasklist() and w.get_xid() not in known}
+        for xid in set(self.extra) - set(wanted):
+            self.others.remove(self.extra.pop(xid))
+        for xid in set(wanted) - set(self.extra):
+            button = Gtk.Button(tooltip_text=wanted[xid].get_name())
+            pixbuf = wanted[xid].get_icon()
+            image = (Gtk.Image.new_from_pixbuf(pixbuf.scale_simple(44, 44, GdkPixbuf.InterpType.BILINEAR))
+                     if pixbuf else common.icon("orvyn-document", 44))
+            button.add(image)
+            button.connect("clicked", self.raise_window, xid)
+            button.show_all()
+            self.others.add(button)
+            self.extra[xid] = button
         self.place()
+        return False
+
+    def raise_window(self, _button, xid):
+        for window in self.screen.get_windows() if self.screen else []:
+            if window.get_xid() == xid:
+                window.activate(Gtk.get_current_event_time())
 
     def place(self):
         geo = monitor_geometry()
@@ -295,7 +307,7 @@ class Shell:
         if screen:
             screen.force_update()
             self.dock.screen = screen
-            screen.connect("window-opened", lambda *_: self.dock.update())
+            screen.connect("window-opened", lambda *_: GLib.idle_add(self.dock.update))
             screen.connect("window-closed", lambda *_: GLib.idle_add(self.dock.update))
             screen.connect("active-window-changed", self.active_changed)
             self.dock.update()

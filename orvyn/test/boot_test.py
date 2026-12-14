@@ -121,6 +121,9 @@ def main(iso, mode, out):
     required = INSTALL_REQUIRED if mode == "install" else REQUIRED + ["updater-present"]
     if mode.startswith("disk-"):
         required = required + ["installed", "apt-update"]
+    if mode != "install":
+        required = required + ["click-welcome-button", "click-dock", "click-launcher", "click-in-app",
+                               "click-close", "desktop-never-crashed"]
     missing = [t for t in required if t not in passed]
     firmware = "firmware=bios" if "bios" in mode else "firmware=uefi"
     secure = "secureboot=on" if secure_mode else "secureboot=off"

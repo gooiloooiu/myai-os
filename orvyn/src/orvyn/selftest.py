@@ -51,6 +51,71 @@ def secure_boot():
         return "off"
 
 
+def geometry(title):
+    """Position and size of a visible window's contents, as the mouse sees it."""
+    ids = common.output(["xdotool", "search", "--onlyvisible", "--name", f"^{title}$"])[1].split()
+    if not ids:
+        return None
+    info = dict(row.strip().split(":", 1) for row in
+                common.output(["xwininfo", "-id", ids[0]])[1].splitlines() if ":" in row)
+    try:
+        return tuple(int(info[k]) for k in
+                     ("Absolute upper-left X", "Absolute upper-left Y", "Width", "Height"))
+    except (KeyError, ValueError):
+        return None
+
+
+def click(x, y):
+    common.output(["xdotool", "mousemove", str(x), str(y)])
+    time.sleep(0.4)
+    common.output(["xdotool", "click", "1"])
+    time.sleep(2)
+
+
+def click_tests(check, shot):
+    """Use the desktop with real mouse clicks, the way a person does."""
+    screen = common.Gdk.Screen.get_default()
+    width, height = screen.get_width(), screen.get_height()
+
+    def gone(name):
+        return wait_for(lambda: name not in windows(), 20)
+
+    def opened(name):
+        return wait_for(lambda: name in windows(), 60)
+
+    box = geometry("Welcome")
+    if box:
+        click(box[0] + box[2] // 2, box[1] + box[3] - 42)
+    check("click-welcome-button", bool(box) and gone("orvyn-welcome"))
+
+    box = geometry("Orvyn Dock")
+    if box:
+        click(box[0] + 85, box[1] + box[3] // 2)
+    check("click-dock", bool(box) and opened("orvyn-files"))
+    subprocess.run(["pkill", "-f", "orvyn.files"])
+    gone("orvyn-files")
+
+    click(35, 17)
+    shot("click-launcher")
+    click(width // 2 + 61, height // 2 + 73)
+    check("click-launcher", opened("orvyn-settings"))
+    time.sleep(3)
+
+    box = geometry("Settings")
+    if box:
+        click(box[0] + 208, box[1] + 80)  # the "Ember" accent button
+    check("click-in-app", wait_for(lambda: common.load_config()["accent"] == "Ember", 15))
+    shot("click-in-app")
+    if box:
+        click(box[0] + 143, box[1] + 80)  # back to "Teal"
+        click(box[0] + box[2] - 16, box[1] - 15)  # the close button in the title bar
+    check("click-close", bool(box) and gone("orvyn-settings"))
+
+    click(width - 21, 17)  # power menu
+    shot("click-power-menu")
+    common.output(["xdotool", "key", "Escape"])
+
+
 def main():
     mode = requested()
     if not mode:
@@ -83,6 +148,10 @@ def main():
         time.sleep(2)
         subprocess.run(["systemctl", "poweroff"])
         return
+    pidfile = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "orvyn-shell.pid")
+    with open(pidfile, encoding="ascii") as fh:
+        first_pid = fh.read()
+    click_tests(check, shot)
     subprocess.run(["pkill", "-f", "orvyn.welcome"])
     time.sleep(2)
     shot("desktop")
@@ -117,7 +186,8 @@ def main():
         check("installed", common.output(["findmnt", "-no", "FSTYPE", "/"])[1].strip() == "ext4")
         check("apt-update", common.output(["sudo", "-n", "apt-get", "update"], 300)[0] == 0)
     check("updater-present", common.output(["dpkg-query", "-W", "orvyn-desktop"])[0] == 0)
-    os.kill(shell_pid, 0)
+    with open(pidfile, encoding="ascii") as fh:
+        check("desktop-never-crashed", fh.read() == first_pid)
     memory = {}
     with open("/proc/meminfo", encoding="ascii") as fh:
         for row in fh:

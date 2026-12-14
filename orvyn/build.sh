@@ -36,7 +36,7 @@ in_root apt-get install -y -q --no-install-recommends \
   linux-generic linux-firmware intel-microcode amd64-microcode firmware-sof-signed casper \
   systemd-sysv systemd-resolved systemd-timesyncd libpam-systemd dbus-user-session sudo \
   plymouth plymouth-themes xserver-xorg xinit x11-xserver-utils libgl1-mesa-dri \
-  lightdm lightdm-gtk-greeter openbox picom wmctrl \
+  lightdm lightdm-gtk-greeter openbox picom wmctrl xdotool x11-utils \
   network-manager network-manager-gnome wpasupplicant wireless-regdb \
   pipewire pipewire-pulse wireplumber alsa-utils polkitd pkexec policykit-1-gnome \
   udisks2 udiskie gvfs gvfs-backends spice-vdagent qemu-guest-agent open-vm-tools-desktop \

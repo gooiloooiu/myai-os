@@ -10,7 +10,7 @@ class Orbit(Gtk.DrawingArea):
     """The Orvyn mark drawing itself, then the spark keeps circling."""
 
     def __init__(self):
-        super().__init__(height_request=170)
+        super().__init__(height_request=150)
         self.start = time.monotonic()
         self.connect("draw", self.paint)
         GLib.timeout_add(33, self.tick)
@@ -36,7 +36,7 @@ class Orbit(Gtk.DrawingArea):
 
 class Welcome(common.AppWindow):
     def __init__(self):
-        super().__init__("Welcome", "orvyn-welcome", 560, 480)
+        super().__init__("Welcome", "orvyn-welcome", 560, 450)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=24)
         box.add(Orbit())
         box.add(common.label("Welcome to Orvyn OS", "title", xalign=0.5))
@@ -45,7 +45,11 @@ class Welcome(common.AppWindow):
                      "Change colors and wallpaper in Settings.",
                      "You are running from the install media: save files to another drive "
                      "or use persistence."):
-            box.add(common.label(text, "dim", xalign=0.5))
+            line = common.label(text, "dim", xalign=0.5)
+            line.set_justify(Gtk.Justification.CENTER)
+            line.set_width_chars(58)
+            line.set_max_width_chars(58)
+            box.add(line)
         close = Gtk.Button(label="Start using Orvyn", halign=Gtk.Align.CENTER)
         close.connect("clicked", lambda *_: self.destroy())
         box.pack_end(close, False, False, 0)
