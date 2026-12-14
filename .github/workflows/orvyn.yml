@@ -14,6 +14,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build ISO
         run: sudo ORVYN_BUILD=${{ github.run_number }} bash orvyn/build.sh "$RUNNER_TEMP/work"
+      - name: Publish untested preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "orvyn-preview-${{ github.run_number }}" "$RUNNER_TEMP/work/orvyn-os-1.1-amd64.iso" \
+            --prerelease --latest=false --title "PREVIEW ${{ github.run_number }} - not yet tested" \
+            --notes "Posted before the automated tests finish. A tested release has a tag starting orvyn-v."
       - name: Install test tools
         run: |
           sudo apt-get install -y -q qemu-system-x86 qemu-utils ovmf imagemagick

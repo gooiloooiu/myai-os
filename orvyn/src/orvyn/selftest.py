@@ -97,7 +97,8 @@ def click_tests(check, shot):
 
     click(35, 17)
     shot("click-launcher")
-    click(width // 2 + 61, height // 2 + 73)
+    # The live system has a third row (Install Orvyn), which moves the Settings tile up.
+    click(width // 2 + 64, height // 2 + (-3 if common.LIVE else 73))
     check("click-launcher", opened("orvyn-settings"))
     time.sleep(3)
 
